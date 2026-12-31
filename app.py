@@ -33,6 +33,9 @@ JOBS = {}
 JOBS_LOCK = threading.Lock()
 STREAMS = {}  # token -> {url, format_id, ext, title, direct_url, exp}
 STREAMS_LOCK = threading.Lock()
+RATE = {}  # ip -> [timestamps] cho /api/info khi mo public
+RATE_LOCK = threading.Lock()
+STREAM_SEM = threading.Semaphore(3)  # toi da 3 luot tai stream cung luc
 
 PLATFORMS = [
     ("youtube", ("youtube.com", "youtu.be", "music.youtube.com"), "YouTube"),
@@ -356,6 +359,15 @@ class Handler(BaseHTTPRequestHandler):
 
     def _stream_download(self, item):
         """Keo file tu nen tang va day thang ve may khach, khong luu tren may chu."""
+        if not STREAM_SEM.acquire(blocking=False):
+            return self._send_json(
+                {"error": "May chu dang ban, hay doi it phut roi bam tai lai."}, 429)
+        try:
+            return self._stream_download_inner(item)
+        finally:
+            STREAM_SEM.release()
+
+    def _stream_download_inner(self, item):
         safe = re.sub(r'[\\/:*?"<>|]+', " ", item["title"]).strip()[:120] or "video"
         filename = f"{safe}.{item['ext']}"
         self.send_response(200)
@@ -459,6 +471,16 @@ class Handler(BaseHTTPRequestHandler):
         key, label = platform_of(url)
         try:
             if parsed.path == "/api/info":
+                if not APP_PASSWORD:  # ban public: chong lam dung
+                    ip = self.headers.get("X-Forwarded-For", self.client_address[0]).split(",")[0].strip()
+                    now_r = time.time()
+                    with RATE_LOCK:
+                        hits = [t for t in RATE.get(ip, []) if now_r - t < 600]
+                        if len(hits) >= 30:
+                            return self._send_json(
+                                {"error": "Ban thao tac qua nhanh, hay doi it phut roi thu lai."}, 429)
+                        hits.append(now_r)
+                        RATE[ip] = hits
                 info = get_info(url, use_cookies)
                 info.update(platform=label, url=url)
                 # Dang ky token tai stream: may chu keo file tu nen tang roi
