@@ -31,6 +31,8 @@ MAX_CONCURRENT = 2
 _semaphore = threading.Semaphore(MAX_CONCURRENT)
 JOBS = {}
 JOBS_LOCK = threading.Lock()
+STREAMS = {}  # token -> {url, format_id, ext, title, direct_url, exp}
+STREAMS_LOCK = threading.Lock()
 
 PLATFORMS = [
     ("youtube", ("youtube.com", "youtu.be", "music.youtube.com"), "YouTube"),
@@ -183,6 +185,40 @@ def get_info(url, use_cookies):
     heights = sorted({f.get("height") for f in data.get("formats", [])
                       if f.get("height") and f.get("vcodec") not in (None, "none")},
                      reverse=True)
+    # Link tai THANG tu CDN cua nen tang ve may khach: may chu chi dua link,
+    # khong trung chuyen file nen khong ton bang thong may chu.
+    # Chi lay dinh dang gop san hinh+tieng (progressive) qua https.
+    direct_options, seen = [], set()
+    fmts = [f for f in data.get("formats", [])
+            if f.get("url", "").startswith("https://")
+            and f.get("vcodec") not in (None, "none")
+            and f.get("acodec") not in (None, "none")
+            and f.get("protocol") in (None, "https", "http")]
+    fmts.sort(key=lambda f: (f.get("height") or 0, f.get("tbr") or 0), reverse=True)
+    for f in fmts:
+        key = (f.get("height"), f.get("ext"))
+        if key in seen:
+            continue
+        seen.add(key)
+        direct_options.append({
+            "url": f["url"], "height": f.get("height"), "ext": f.get("ext") or "mp4",
+            "size": f.get("filesize") or f.get("filesize_approx"),
+            "format_id": f.get("format_id"),
+        })
+        if len(direct_options) >= 6:
+            break
+    audio_direct = None
+    audios = [f for f in data.get("formats", [])
+              if f.get("url", "").startswith("https://")
+              and f.get("vcodec") in (None, "none")
+              and f.get("acodec") not in (None, "none")
+              and f.get("protocol") in (None, "https", "http")]
+    if audios:
+        audios.sort(key=lambda f: f.get("abr") or f.get("tbr") or 0, reverse=True)
+        a = audios[0]
+        audio_direct = {"url": a["url"], "ext": a.get("ext") or "m4a",
+                        "size": a.get("filesize") or a.get("filesize_approx"),
+                        "format_id": a.get("format_id")}
     return {
         "title": data.get("title") or "Video",
         "thumbnail": data.get("thumbnail"),
@@ -190,6 +226,8 @@ def get_info(url, use_cookies):
         "uploader": data.get("uploader") or data.get("channel"),
         "heights": heights,
         "direct_url": None,
+        "direct_options": direct_options,
+        "audio_direct": audio_direct,
     }
 
 
@@ -316,11 +354,53 @@ class Handler(BaseHTTPRequestHandler):
         given = self.headers.get("X-App-Password") or query.get("pw", [""])[0]
         return given == APP_PASSWORD
 
+    def _stream_download(self, item):
+        """Keo file tu nen tang va day thang ve may khach, khong luu tren may chu."""
+        safe = re.sub(r'[\\/:*?"<>|]+', " ", item["title"]).strip()[:120] or "video"
+        filename = f"{safe}.{item['ext']}"
+        self.send_response(200)
+        self.send_header("Content-Type", "application/octet-stream")
+        self.send_header("Content-Disposition",
+                         "attachment; filename*=UTF-8''" + urllib.parse.quote(filename))
+        self.end_headers()
+        try:
+            if item.get("direct_url"):
+                req = urllib.request.Request(item["direct_url"], headers={
+                    "User-Agent": MOBILE_UA, "Referer": item["url"]})
+                with urllib.request.urlopen(req, timeout=60) as resp:
+                    shutil.copyfileobj(resp, self.wfile, 256 * 1024)
+            else:
+                args = ytdlp_base_args(item.get("cookies"))
+                if item.get("format_id"):
+                    args += ["-f", str(item["format_id"])]
+                args += ["-o", "-", item["url"]]
+                proc = subprocess.Popen(args, stdout=subprocess.PIPE,
+                                        stderr=subprocess.DEVNULL)
+                try:
+                    shutil.copyfileobj(proc.stdout, self.wfile, 256 * 1024)
+                finally:
+                    proc.stdout.close()
+                    proc.wait(timeout=60)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+
     def do_GET(self):
         parsed = urllib.parse.urlparse(self.path)
         query = urllib.parse.parse_qs(parsed.query)
-        if parsed.path in ("/", "/index.html"):
+        landing = re.fullmatch(r"/vi(?:/([a-z0-9-]+))?/?", parsed.path)
+        if parsed.path in ("/", "/index.html") or landing:
             page = (BASE / "index.html").read_bytes()
+            slug = landing.group(1) if landing else None
+            names = {k: lbl for k, _h, lbl in PLATFORMS}
+            if slug in names:
+                name = names[slug]
+                title = f"Tải {name} - Video HD, Âm Thanh và Ảnh Bìa Miễn Phí"
+                page = page.replace(
+                    "<title>Tải Video &amp; Nhạc từ Link</title>".encode(),
+                    f"<title>{title}</title>".encode())
+                page = page.replace(
+                    'Tải <span class="grad">Video &amp; Nhạc</span> từ Link'.encode(),
+                    f'Tải <span class="grad">{name}</span> miễn phí'.encode())
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Content-Length", str(len(page)))
@@ -329,6 +409,13 @@ class Handler(BaseHTTPRequestHandler):
             return
         if not self._authorized(query):
             return self._send_json({"error": "Sai mat khau cong cu."}, 401)
+        if parsed.path.startswith("/api/stream/"):
+            tok = parsed.path.rsplit("/", 1)[-1]
+            with STREAMS_LOCK:
+                item = STREAMS.get(tok)
+            if not item or item["exp"] < time.time():
+                return self._send_json({"error": "Link tai da het han, hay kiem tra lai link."}, 410)
+            return self._stream_download(item)
         if parsed.path.startswith("/api/jobs/"):
             job = JOBS.get(parsed.path.rsplit("/", 1)[-1])
             if not job:
@@ -374,6 +461,36 @@ class Handler(BaseHTTPRequestHandler):
             if parsed.path == "/api/info":
                 info = get_info(url, use_cookies)
                 info.update(platform=label, url=url)
+                # Dang ky token tai stream: may chu keo file tu nen tang roi
+                # day thang ve may khach, khong luu file tren may chu.
+                now = time.time()
+                with STREAMS_LOCK:
+                    for tok in [t for t, v in STREAMS.items() if v["exp"] < now]:
+                        del STREAMS[tok]
+                    for opt in info.get("direct_options", []):
+                        tok = uuid.uuid4().hex[:16]
+                        STREAMS[tok] = {"url": url, "format_id": opt.get("format_id"),
+                                        "ext": opt.get("ext") or "mp4",
+                                        "title": info.get("title") or "video",
+                                        "direct_url": None, "cookies": use_cookies,
+                                        "exp": now + 1800}
+                        opt["stream"] = "/api/stream/" + tok
+                    if info.get("audio_direct"):
+                        tok = uuid.uuid4().hex[:16]
+                        STREAMS[tok] = {"url": url,
+                                        "format_id": info["audio_direct"].get("format_id"),
+                                        "ext": info["audio_direct"].get("ext") or "m4a",
+                                        "title": info.get("title") or "audio",
+                                        "direct_url": None, "cookies": use_cookies,
+                                        "exp": now + 1800}
+                        info["audio_direct"]["stream"] = "/api/stream/" + tok
+                    if info.get("direct_url"):
+                        tok = uuid.uuid4().hex[:16]
+                        STREAMS[tok] = {"url": url, "format_id": None, "ext": "mp4",
+                                        "title": info.get("title") or "video",
+                                        "direct_url": info["direct_url"],
+                                        "cookies": use_cookies, "exp": now + 1800}
+                        info["direct_stream"] = "/api/stream/" + tok
                 return self._send_json(info)
             if parsed.path == "/api/download":
                 mode = payload.get("mode") or "video"

@@ -54,6 +54,8 @@
   #status.err{color:var(--err)} #status.ok{color:var(--ok)}
   a.dl{display:inline-block;margin-top:12px;background:var(--ok);color:#06281b;text-decoration:none;
        font-weight:800;padding:13px 20px;border-radius:12px}
+  .adslot{margin-top:22px;min-height:0;text-align:center}
+  a.chip{text-decoration:none}
   .history{margin-top:26px}
   .history h3{font-size:15px;color:var(--muted);margin:0 0 10px}
   .history div{background:var(--card);border:1px solid var(--line);border-radius:12px;
@@ -65,8 +67,9 @@
 <body>
 <div class="wrap">
   <h1>Tải <span class="grad">Video &amp; Nhạc</span> từ Link</h1>
-  <p class="sub">Dán link vào, chọn chất lượng rồi bấm tải. File lưu trong thư mục
-     <b>tai-ve</b> cạnh công cụ, đồng thời tải xuống máy qua Chrome.</p>
+  <p class="sub">Dán liên kết hoặc nội dung chia sẻ, chọn chất lượng rồi bấm tải.
+     File tải thẳng về máy bạn, không lưu trên máy chủ. Hỗ trợ YouTube, TikTok, Facebook,
+     Bilibili, Douyin, Kuaishou, Xiaohongshu và nhiều nền tảng khác.</p>
   <div class="chips">
     <span class="chip"><b>YouTube</b> · Shorts · Music</span>
     <span class="chip"><b>TikTok</b></span>
@@ -117,8 +120,37 @@
     </div>
     <div class="bar" id="bar"><i id="barFill"></i></div>
     <div id="status"></div>
+    <div id="directWrap"></div>
     <div id="dlWrap"></div>
   </div>
+
+  <div class="adslot" id="adTop"><!-- Cho gan quang cao --></div>
+
+  <div class="card" style="margin-top:22px">
+    <h2 style="margin:0 0 10px;font-size:20px">Cách sử dụng</h2>
+    <p class="note" style="font-size:14px"><b>1. Sao chép liên kết</b> của video/nhạc muốn tải, hoặc cả đoạn chữ chia sẻ chứa liên kết.<br>
+    <b>2. Dán liên kết</b> vào ô trên rồi nhấn “Kiểm tra link”.<br>
+    <b>3. Tải nội dung:</b> chọn độ phân giải / định dạng rồi nhấn nút Tải xuống. File lưu thẳng về máy bạn.</p>
+    <p class="note">Hãy tôn trọng bản quyền. Chỉ tải nội dung bạn sở hữu hoặc được phép lưu giữ.
+    Video VIP có DRM không tải được. Bilibili trên 720p thường cần tài khoản đăng nhập của chính bạn.</p>
+    <h2 style="margin:18px 0 10px;font-size:20px">Tải theo nền tảng</h2>
+    <div class="chips" style="margin:0">
+      <a class="chip" href="/vi/youtube"><b>YouTube</b></a>
+      <a class="chip" href="/vi/tiktok"><b>TikTok</b></a>
+      <a class="chip" href="/vi/facebook"><b>Facebook</b></a>
+      <a class="chip" href="/vi/bilibili"><b>Bilibili</b></a>
+      <a class="chip" href="/vi/douyin"><b>Douyin</b></a>
+      <a class="chip" href="/vi/kuaishou"><b>Kuaishou</b></a>
+      <a class="chip" href="/vi/xiaohongshu"><b>Xiaohongshu</b></a>
+      <a class="chip" href="/vi/instagram"><b>Instagram</b></a>
+    </div>
+    <h2 style="margin:18px 0 10px;font-size:20px">Câu hỏi thường gặp</h2>
+    <p class="note" style="font-size:14px"><b>File có lưu trên máy chủ không?</b> Không. Máy chủ chỉ lấy link tải rồi chuyển file thẳng về máy bạn.<br>
+    <b>Vì sao video tải về không có tiếng?</b> Hãy chọn nút chất lượng trong danh sách tải xuống (đã gồm cả hình và tiếng); nút “tiếng gốc” chỉ có âm thanh.<br>
+    <b>Dịch vụ có miễn phí không?</b> Miễn phí. Một số nền tảng giới hạn chất lượng theo khu vực hoặc yêu cầu đăng nhập.</p>
+  </div>
+
+  <div class="adslot" id="adBottom"><!-- Cho gan quang cao --></div>
 
   <div class="history" id="historyWrap" style="display:none">
     <h3>Đã tải gần đây</h3>
@@ -161,15 +193,43 @@ function showInfo(info){
   if(info.thumbnail){ $('thumb').src=info.thumbnail; $('thumb').style.display='block'; }
   else $('thumb').style.display='none';
   directUrl = info.direct_url || null;
+  renderDirect(info);
+}
+
+function renderDirect(info){
+  const wrap=$('directWrap'); wrap.innerHTML='';
+  const opts=info.direct_options||[];
+  if(directUrl) opts.unshift({url:directUrl,stream:info.direct_stream,height:null,ext:'mp4',size:null});
+  if(!opts.length && !info.audio_direct) return;
+  const h=document.createElement('p'); h.className='note';
+  h.innerHTML='<b>Chọn chất lượng rồi bấm Tải xuống</b> — file tải thẳng về máy bạn, máy chủ không lưu file. '+
+    'Link tải có hiệu lực khoảng 30 phút.';
+  wrap.appendChild(h);
+  const row=document.createElement('div'); row.className='row';
+  opts.forEach((o,i)=>{
+    const a=document.createElement('a'); a.className='dl';
+    a.href=o.stream||o.url; a.setAttribute('download','');
+    a.textContent='⬇ Tải '+(o.height?o.height+'p':'Video')+' .'+(o.ext||'mp4')+
+      (o.size?' ('+fmtSize(o.size)+')':'')+(i===0?' · tốt nhất':'');
+    row.appendChild(a);
+  });
+  if(info.audio_direct){
+    const a=document.createElement('a'); a.className='dl';
+    a.href=info.audio_direct.stream||info.audio_direct.url; a.setAttribute('download','');
+    a.textContent='♪ Tải tiếng gốc .'+(info.audio_direct.ext||'m4a')+
+      (info.audio_direct.size?' ('+fmtSize(info.audio_direct.size)+')':'');
+    row.appendChild(a);
+  }
+  wrap.appendChild(row);
 }
 
 async function check(){
   const url=$('url').value.trim();
   if(!url){ setStatus('Bạn dán link vào trước nhé.','err'); return null; }
-  busy(true); setStatus('Đang đọc thông tin link…'); $('dlWrap').innerHTML='';
+  busy(true); setStatus('Đang đọc thông tin link…'); $('dlWrap').innerHTML=''; $('directWrap').innerHTML='';
   try{
     const info = await api('/api/info', {url, cookies:$('cookies').checked});
-    showInfo(info); setStatus('Link đọc được. Chọn MP4 hoặc MP3 để tải.','ok');
+    showInfo(info); setStatus('Link đọc được. Ưu tiên bấm nút tải thẳng bên dưới; MP4/MP3 qua máy chủ dùng khi tải thẳng không được.','ok');
     return info;
   }catch(e){ setStatus(e.message,'err'); return null; }
   finally{ busy(false); }
