@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tải Video &amp; Nhạc từ Link</title>
+<style>
+  :root{--bg:#0f1220;--card:#1a1e33;--card2:#232842;--text:#f2f4ff;--muted:#a7add0;
+        --accent:#ff5c39;--accent2:#ffb03a;--ok:#35d99a;--err:#ff6b81;--line:#31365c}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+       background:radial-gradient(900px 500px at 80% -10%,#3a2a6b 0,transparent 60%),
+                  radial-gradient(700px 420px at -10% 10%,#123a4d 0,transparent 55%),var(--bg);
+       color:var(--text);min-height:100vh;padding:28px 16px 60px}
+  .wrap{max-width:760px;margin:0 auto}
+  h1{font-size:30px;margin:0 0 6px;letter-spacing:-.02em}
+  h1 .grad{background:linear-gradient(90deg,var(--accent),var(--accent2));
+           -webkit-background-clip:text;background-clip:text;color:transparent}
+  .sub{color:var(--muted);margin:0 0 18px;line-height:1.55}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px}
+  .chip{background:var(--card2);border:1px solid var(--line);border-radius:999px;
+        padding:6px 12px;font-size:13px;color:var(--muted)}
+  .chip b{color:var(--text);font-weight:600}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:18px;
+        padding:20px;box-shadow:0 18px 40px rgba(0,0,0,.35)}
+  label{display:block;font-size:13px;color:var(--muted);margin:0 0 8px;font-weight:600;
+        text-transform:uppercase;letter-spacing:.06em}
+  textarea{width:100%;min-height:64px;resize:vertical;background:#12152a;color:var(--text);
+           border:1px solid var(--line);border-radius:12px;padding:14px;font-size:16px;outline:none}
+  textarea:focus{border-color:var(--accent)}
+  .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+  button{border:0;border-radius:12px;padding:13px 18px;font-size:15px;font-weight:700;
+         cursor:pointer;color:#fff;background:var(--card2);border:1px solid var(--line)}
+  button:hover{filter:brightness(1.12)}
+  button:disabled{opacity:.5;cursor:wait}
+  .primary{background:linear-gradient(90deg,var(--accent),var(--accent2));border:0;flex:1;min-width:180px}
+  .music{background:linear-gradient(90deg,#7b4dff,#35b6ff);border:0;flex:1;min-width:160px}
+  select{background:#12152a;color:var(--text);border:1px solid var(--line);
+         border-radius:12px;padding:12px;font-size:15px}
+  .opts{display:flex;gap:18px;flex-wrap:wrap;align-items:center;margin-top:16px;color:var(--muted);font-size:14px}
+  .opts label{display:flex;gap:8px;align-items:center;text-transform:none;letter-spacing:0;
+              font-size:14px;font-weight:500;margin:0;cursor:pointer}
+  .note{font-size:13px;color:var(--muted);line-height:1.55;margin-top:10px}
+  #result{margin-top:18px;display:none}
+  .media{display:flex;gap:16px;align-items:flex-start}
+  .media img{width:168px;aspect-ratio:16/9;object-fit:cover;border-radius:12px;background:#12152a}
+  .media h2{font-size:17px;margin:2px 0 8px;line-height:1.4}
+  .meta{color:var(--muted);font-size:14px;line-height:1.6}
+  .bar{height:12px;background:#12152a;border:1px solid var(--line);border-radius:999px;
+       overflow:hidden;margin-top:16px;display:none}
+  .bar>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent2));
+         transition:width .4s}
+  #status{margin-top:12px;font-size:15px;line-height:1.55}
+  #status.err{color:var(--err)} #status.ok{color:var(--ok)}
+  a.dl{display:inline-block;margin-top:12px;background:var(--ok);color:#06281b;text-decoration:none;
+       font-weight:800;padding:13px 20px;border-radius:12px}
+  .history{margin-top:26px}
+  .history h3{font-size:15px;color:var(--muted);margin:0 0 10px}
+  .history div{background:var(--card);border:1px solid var(--line);border-radius:12px;
+               padding:11px 14px;margin-bottom:8px;font-size:14px;color:var(--muted);
+               white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  @media(max-width:560px){.media{flex-direction:column}.media img{width:100%}h1{font-size:25px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Tải <span class="grad">Video &amp; Nhạc</span> từ Link</h1>
+  <p class="sub">Dán link vào, chọn chất lượng rồi bấm tải. File lưu trong thư mục
+     <b>tai-ve</b> cạnh công cụ, đồng thời tải xuống máy qua Chrome.</p>
+  <div class="chips">
+    <span class="chip"><b>YouTube</b> · Shorts · Music</span>
+    <span class="chip"><b>TikTok</b></span>
+    <span class="chip"><b>Facebook</b> · Reels</span>
+    <span class="chip"><b>Bilibili</b></span>
+    <span class="chip"><b>Douyin</b> 抖音</span>
+    <span class="chip"><b>Kuaishou</b> 快手</span>
+    <span class="chip"><b>Xiaohongshu</b> 小红书</span>
+    <span class="chip"><b>Weibo</b> · Ixigua · Youku · iQIYI*</span>
+    <span class="chip"><b>Instagram</b> · X</span>
+  </div>
+
+  <div class="card">
+    <label for="url">Link video / nhạc (dán cả đoạn chữ chia sẻ cũng được)</label>
+    <textarea id="url" placeholder="Ví dụ: https://www.youtube.com/watch?v=...  ·  https://v.douyin.com/...  ·  https://www.bilibili.com/video/BV..."></textarea>
+    <div class="row">
+      <button id="paste" type="button">Dán từ clipboard</button>
+      <button id="check" type="button">Kiểm tra link</button>
+      <select id="quality" title="Chất lượng video">
+        <option value="">Video: tốt nhất</option>
+        <option value="2160">Video: tối đa 4K</option>
+        <option value="1440">Video: tối đa 2K</option>
+        <option value="1080">Video: tối đa 1080p</option>
+        <option value="720">Video: tối đa 720p</option>
+        <option value="480">Video: tối đa 480p</option>
+        <option value="360">Video: tối đa 360p</option>
+      </select>
+    </div>
+    <div class="row">
+      <button id="dlVideo" class="primary" type="button">⬇ Tải video MP4</button>
+      <button id="dlMp3" class="music" type="button">♪ Tải nhạc MP3</button>
+      <button id="dlM4a" type="button">♪ M4A</button>
+    </div>
+    <div class="opts">
+      <label><input type="checkbox" id="cookies"> Dùng cookie Chrome (video cần đăng nhập / riêng tư của bạn)</label>
+    </div>
+    <p class="note">* Youku / iQIYI / Tencent chỉ tải được nội dung miễn phí, phim VIP có DRM thì không.
+       Bilibili trên 720p thường cần tài khoản đăng nhập. Chỉ tải nội dung bạn sở hữu hoặc được phép tải.</p>
+
+    <div id="result">
+      <div class="media">
+        <img id="thumb" alt="" style="display:none">
+        <div>
+          <h2 id="title"></h2>
+          <div class="meta" id="meta"></div>
+        </div>
+      </div>
+    </div>
+    <div class="bar" id="bar"><i id="barFill"></i></div>
+    <div id="status"></div>
+    <div id="dlWrap"></div>
+  </div>
+
+  <div class="history" id="historyWrap" style="display:none">
+    <h3>Đã tải gần đây</h3>
+    <div id="history"></div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+let directUrl = null, polling = null;
+
+function pw(){ return sessionStorage.getItem('appPw') || ''; }
+async function api(path, body){
+  let res = await fetch(path, {method:'POST',
+    headers:{'Content-Type':'application/json','X-App-Password':pw()},
+    body: JSON.stringify(body)});
+  if(res.status === 401){
+    const p = prompt('Nhập mật khẩu công cụ:');
+    if(p){ sessionStorage.setItem('appPw', p); return api(path, body); }
+  }
+  const data = await res.json().catch(()=>({}));
+  if(!res.ok) throw new Error(data.error || ('Lỗi ' + res.status));
+  return data;
+}
+function setStatus(msg, cls){ const s=$('status'); s.textContent=msg; s.className=cls||''; }
+function busy(on){ ['check','dlVideo','dlMp3','dlM4a'].forEach(id=>$(id).disabled=on); }
+function fmtDur(s){ if(!s) return ''; s=Math.round(s);
+  const h=Math.floor(s/3600), m=Math.floor(s%3600/60), x=s%60;
+  return (h?h+':':'')+String(m).padStart(h?2:1,'0')+':'+String(x).padStart(2,'0'); }
+function fmtSize(n){ if(!n) return ''; const u=['B','KB','MB','GB']; let i=0;
+  while(n>=1024 && i<3){n/=1024;i++} return n.toFixed(n>=10?0:1)+' '+u[i]; }
+
+function showInfo(info){
+  $('result').style.display='block';
+  $('title').textContent = info.title || 'Video';
+  const bits=[info.platform, info.uploader, fmtDur(info.duration),
+    info.heights && info.heights.length ? ('Tối đa '+Math.max(...info.heights)+'p') : '']
+    .filter(Boolean);
+  $('meta').textContent = bits.join(' · ');
+  if(info.thumbnail){ $('thumb').src=info.thumbnail; $('thumb').style.display='block'; }
+  else $('thumb').style.display='none';
+  directUrl = info.direct_url || null;
+}
+
+async function check(){
+  const url=$('url').value.trim();
+  if(!url){ setStatus('Bạn dán link vào trước nhé.','err'); return null; }
+  busy(true); setStatus('Đang đọc thông tin link…'); $('dlWrap').innerHTML='';
+  try{
+    const info = await api('/api/info', {url, cookies:$('cookies').checked});
+    showInfo(info); setStatus('Link đọc được. Chọn MP4 hoặc MP3 để tải.','ok');
+    return info;
+  }catch(e){ setStatus(e.message,'err'); return null; }
+  finally{ busy(false); }
+}
+
+async function download(mode){
+  const url=$('url').value.trim();
+  if(!url){ setStatus('Bạn dán link vào trước nhé.','err'); return; }
+  busy(true); $('dlWrap').innerHTML='';
+  $('bar').style.display='block'; $('barFill').style.width='2%';
+  setStatus(mode==='video' ? 'Đang tải video…' : 'Đang tải nhạc…');
+  try{
+    const {job_id} = await api('/api/download', {url, mode,
+      height:$('quality').value, cookies:$('cookies').checked, direct_url:directUrl});
+    clearInterval(polling);
+    polling = setInterval(async ()=>{
+      try{
+        const res = await fetch('/api/jobs/'+job_id, {headers:{'X-App-Password':pw()}});
+        const job = await res.json();
+        $('barFill').style.width = Math.max(2, job.progress||0)+'%';
+        if(job.status==='dang-xu-ly') setStatus('Đang ghép hình + tiếng / chuyển MP3…');
+        if(job.status==='xong'){
+          clearInterval(polling); busy(false);
+          setStatus('Xong rồi: '+job.filename+' ('+fmtSize(job.size)+')','ok');
+          const a=document.createElement('a'); a.className='dl';
+          a.href='/files/'+encodeURIComponent(job.filename)+(pw()?('?pw='+encodeURIComponent(pw())):'');
+          a.textContent='⬇ Lưu file về máy'; a.setAttribute('download','');
+          $('dlWrap').appendChild(a); a.click();
+          saveHistory(job.filename);
+        }
+        if(job.status==='loi'){
+          clearInterval(polling); busy(false);
+          $('bar').style.display='none'; setStatus(job.error||'Tải không được.','err');
+        }
+      }catch(e){ /* thu lai o lan poll sau */ }
+    }, 900);
+  }catch(e){ busy(false); $('bar').style.display='none'; setStatus(e.message,'err'); }
+}
+
+function saveHistory(name){
+  const list=JSON.parse(localStorage.getItem('dlHistory')||'[]');
+  list.unshift(name); localStorage.setItem('dlHistory', JSON.stringify(list.slice(0,12)));
+  renderHistory();
+}
+function renderHistory(){
+  const list=JSON.parse(localStorage.getItem('dlHistory')||'[]');
+  $('historyWrap').style.display=list.length?'block':'none';
+  $('history').innerHTML=list.map(n=>'<div>'+n.replace(/</g,'&lt;')+'</div>').join('');
+}
+$('paste').onclick=async()=>{ try{ $('url').value=await navigator.clipboard.readText(); check(); }
+  catch(e){ setStatus('Chrome chưa cho đọc clipboard, bạn bấm Ctrl+V vào ô link nhé.','err'); } };
+$('check').onclick=check;
+$('dlVideo').onclick=()=>download('video');
+$('dlMp3').onclick=()=>download('audio_mp3');
+$('dlM4a').onclick=()=>download('audio_m4a');
+$('url').addEventListener('input',()=>{ directUrl=null; });
+renderHistory();
+</script>
+</body>
+</html>
